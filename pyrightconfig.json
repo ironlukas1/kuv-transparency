@@ -1,0 +1,16 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "include": [
+    "backend/app",
+    "backend/tests"
+  ],
+  "executionEnvironments": [
+    {
+      "root": "backend"
+    }
+  ],
+  "diagnosticSeverityOverrides": {
+    "reportMissingImports": "none"
+  }
+}
