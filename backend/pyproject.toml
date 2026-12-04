@@ -29,6 +29,7 @@ dev = [
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+addopts = "-m 'not integration'"   # live RPVS tests: pytest -m integration
 testpaths = ["tests"]
 markers = [
     "integration: marks tests as integration tests that may require external resources",

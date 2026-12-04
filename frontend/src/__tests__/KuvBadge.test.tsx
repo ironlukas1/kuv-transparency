@@ -9,22 +9,22 @@ describe('KuvBadge', () => {
     const badge = screen.getByText(/Vrcholový manažment/i);
     expect(badge).toBeInTheDocument();
     expect(badge).toHaveClass('kuv-badge--management_substitute');
-    expect(badge).toHaveClass('bg-red-100');
+    expect(badge).toHaveClass('text-red-400');
   });
 
   it('renders real_owner badge', () => {
     render(<I18nProvider><KuvBadge kuvType="real_owner" /></I18nProvider>);
-    const badge = screen.getByText(/Skutočný vlastník/i);
+    const badge = screen.getByText(/^Vlastník$/i);
     expect(badge).toBeInTheDocument();
     expect(badge).toHaveClass('kuv-badge--real_owner');
-    expect(badge).toHaveClass('bg-green-100');
+    expect(badge).toHaveClass('text-brand-teal');
   });
 
   it('renders unknown badge', () => {
     render(<I18nProvider><KuvBadge kuvType="unknown" /></I18nProvider>);
-    const badge = screen.getByText(/Neznámy/i);
+    const badge = screen.getByText(/^Neklasifikovaný$/i);
     expect(badge).toBeInTheDocument();
     expect(badge).toHaveClass('kuv-badge--unknown');
-    expect(badge).toHaveClass('bg-gray-100');
+    expect(badge).toHaveClass('text-amber-400');
   });
 });

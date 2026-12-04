@@ -61,10 +61,10 @@ class RpvsPipeline:
         return stats
 
     async def _run_with_client(self, client: RpvsClient, count: int, stats: dict[str, int]) -> None:
-        skip = 0
+        skip, skiptoken = 0, None
 
         while stats["partners_processed"] < count:
-            partners, next_link = await client.fetch_partner_ids(skip=skip)
+            partners, next_link = await client.fetch_partner_ids(skip=skip, skiptoken=skiptoken)
             if not partners:
                 break
 
@@ -81,6 +81,9 @@ class RpvsPipeline:
             if not next_link:
                 break
 
+            skiptoken = parse_qs(urlparse(next_link).query).get("$skiptoken", [None])[0]
+            if skiptoken:
+                continue
             next_skip = self._extract_skip(next_link)
             if next_skip is None:
                 break

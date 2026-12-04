@@ -1,4 +1,5 @@
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
+// Same origin by default: nginx (and the Vite dev server) forward /api to the backend.
+const API_BASE = import.meta.env.VITE_API_URL || "";
 
 export interface PersonBrief {
   id: number;
@@ -127,7 +128,7 @@ export async function fetchCompanies(params: {
   has_red_flag?: boolean;
   sort_order?: string;
 }): Promise<PaginatedCompanies> {
-  const url = new URL(`${API_BASE}/api/v1/companies`);
+  const url = new URL(`${API_BASE}/api/v1/companies`, window.location.origin);
   if (params.page !== undefined) url.searchParams.set("page", String(params.page));
   if (params.page_size !== undefined) url.searchParams.set("page_size", String(params.page_size));
   if (params.search) url.searchParams.set("search", params.search);
@@ -152,7 +153,7 @@ export async function fetchRedFlags(params: {
   flag_type?: string;
   severity?: string;
 }): Promise<PaginatedRedFlags> {
-  const url = new URL(`${API_BASE}/api/v1/red-flags`);
+  const url = new URL(`${API_BASE}/api/v1/red-flags`, window.location.origin);
   if (params.page !== undefined) url.searchParams.set("page", String(params.page));
   if (params.page_size !== undefined) url.searchParams.set("page_size", String(params.page_size));
   if (params.flag_type) url.searchParams.set("flag_type", params.flag_type);

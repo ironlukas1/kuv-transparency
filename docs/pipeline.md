@@ -6,7 +6,7 @@ This document describes the 5 automated components that comprise the KÚV Transp
 
 **Role:** Fetches company and KÚV data from RPVS OData API.
 
-**Inputs:** RPVS OData API (https://rpvs.gov.sk/OpenData/)
+**Inputs:** RPVS OData API (https://rpvs.gov.sk/opendatav2/)
 
 **Outputs:** Companies, persons, kuv_entries, and documents in PostgreSQL
 

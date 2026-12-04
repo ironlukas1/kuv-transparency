@@ -19,7 +19,7 @@ class RpvsClient:
         http_client: Any = None,
         sleep_func: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
-        self.base_url = (base_url or os.getenv("RPVS_BASE_URL") or "https://rpvs.gov.sk/OpenData").rstrip("/")
+        self.base_url = (base_url or os.getenv("RPVS_BASE_URL") or "https://rpvs.gov.sk/opendatav2").rstrip("/")
         if request_delay_ms is None:
             request_delay_ms = int(os.getenv("RPVS_REQUEST_DELAY_MS", "200"))
         self.request_delay_ms = request_delay_ms
@@ -38,8 +38,10 @@ class RpvsClient:
         if self._client is not None and self._owns_client:
             await self._client.aclose()
 
-    async def fetch_partner_ids(self, skip: int = 0) -> tuple[list[JsonDict], str | None]:
-        payload = await self._request_json("GET", "Partneri", params={"$skip": skip})
+    async def fetch_partner_ids(self, skip: int = 0, skiptoken: str | None = None) -> tuple[list[JsonDict], str | None]:
+        # opendatav2 pages with $skiptoken (20 per page); $skip still works for the first page
+        params = {"$skiptoken": skiptoken} if skiptoken else {"$skip": skip}
+        payload = await self._request_json("GET", "Partneri", params=params)
         return payload.get("value", []), payload.get("@odata.nextLink")
 
     async def fetch_partner_detail(self, partner_id: int) -> JsonDict:

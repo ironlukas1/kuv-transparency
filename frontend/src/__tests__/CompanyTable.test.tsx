@@ -40,7 +40,7 @@ describe('CompanyTable', () => {
       </I18nProvider>
     );
 
-    expect(screen.getByText(/Loading/i)).toBeInTheDocument();
+    expect(screen.getByText(/Načítava sa/i)).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText('Test Company')).toBeInTheDocument();

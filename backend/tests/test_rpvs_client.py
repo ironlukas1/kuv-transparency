@@ -54,7 +54,7 @@ async def test_fetch_partner_detail_with_kuv_expand():
     def handler(request):
         assert request.url.path.endswith("/Partneri(100)")
         assert request.url.params.get("$expand") == (
-            "KonecniUzivateliaVyhod,PartneriVerejnehoSektora,OpravneneOsoby,VerejniFunkcionari"
+            "KonecniUzivateliaVyhod,PartneriVerejnehoSektora,OpravneneOsoby,VerejniFunkcionari,Vymaz"
         )
         return httpx.Response(
             200,
@@ -139,3 +139,31 @@ async def test_retry_with_exponential_backoff_on_429_and_503(status_code: int):
     assert sleep_calls == [1]
     assert next_link is None
     assert items[0]["Id"] == 1
+
+
+@pytest.mark.asyncio
+async def test_pipeline_follows_skiptoken_pages():
+    # opendatav2 pages with $skiptoken instead of $skip
+    seen = []
+
+    def handler(request):
+        token = request.url.params.get("$skiptoken")
+        seen.append(token)
+        if token is None:
+            return httpx.Response(200, json={"value": [{"Id": 1}], "@odata.nextLink": "https://x/Partneri?$skiptoken=Id-1"}, request=request)
+        return httpx.Response(200, json={"value": [{"Id": 2}]}, request=request)
+
+    from app.rpvs.pipeline import RpvsPipeline
+
+    processed = []
+
+    async def fake_process(client, stub, stats):
+        processed.append(stub["Id"])
+
+    async with httpx.AsyncClient(base_url="https://rpvs.gov.sk/opendatav2", transport=_build_transport(handler)) as http_client:
+        pipeline = RpvsPipeline(client=RpvsClient(http_client=http_client, request_delay_ms=0))
+        pipeline._process_partner = fake_process
+        await pipeline.run(count=5)
+
+    assert seen == [None, "Id-1"]
+    assert processed == [1, 2]
