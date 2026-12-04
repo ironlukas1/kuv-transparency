@@ -1,110 +1,98 @@
 # KÚV Transparency Tool
 
-**OpenData Heroes Hackathon 2025 | Transparency International Slovensko**
+![hackathon](https://img.shields.io/badge/OpenData%20Heroes-2025-6b3fe0)
+![for](https://img.shields.io/badge/for-Transparency%20International%20Slovensko-0a7)
+![stack](https://img.shields.io/badge/FastAPI%20·%20PostgreSQL%20·%20React-informational)
 
-## Problem
+**Finds companies whose "beneficial owner" in the Slovak public register is really just
+their management.** Built at the OpenData Heroes 2025 hackathon for Transparency
+International Slovensko, on the live data of the RPVS register.
 
-Slovak law requires companies to disclose their beneficial owners (known as "konečný užívateľ výhod" or KÚV) in the public RPVS register. However, §6a ods. 2 of the beneficial ownership legislation contains a problematic exemption: when a company cannot identify its beneficial owners through normal ownership structures, it is permitted to list "management" (the company's executive leadership) as the beneficial owner instead of real individuals.
+![dashboard: 401 companies, 112 management-substitute entries, 101 red flags](docs/dashboard.jpg)
 
-This exemption creates a transparency loophole. While it was intended for edge cases with complex ownership chains, some companies may exploit it to obscure their true beneficial ownership. By listing generic "management" roles instead of specific individuals with ownership stakes, these companies make it difficult for journalists, investigators, and the public to understand who actually controls and benefits from the company. This tool automatically identifies documents using the §6a ods. 2 exemption and flags them for further review, helping to close this transparency gap.
+## The problem
+
+Companies that do business with the Slovak state must name their beneficial owners
+(KÚV, *konečný užívateľ výhod*) in the public register RPVS. But §6a ods. 2 of the AML
+act allows an exception: when no real owner can be identified, the company may list its
+**senior management** instead. In the register data both cases look identical, so
+journalists and TI-SK's portals can't tell a real owner from a stand-in.
+
+The difference is only written in the **verification documents**, PDFs attached to each
+entry. This tool reads them.
+
+## What it does
+
+1. **Imports** companies, beneficial owners and verification documents from the RPVS
+   OData API (async, retries, rate-limit aware, person deduplication).
+2. **Reads every verification PDF** (PyMuPDF) and detects §6a ods. 2 wording with
+   Slovak legal-language patterns, with a confidence score.
+3. **Raises red flags**: §6a exemption used, beneficial owners changed 3+ times in 2
+   years, one person as owner of many companies.
+4. **Shows it**: searchable company register, company detail with flags and documents,
+   and an interactive ownership graph. Slovak and English UI.
+
+On a sample of **401 companies** from the live register it found **26 verification
+documents** invoking §6a ods. 2, covering **112 listed "owners"** who are really
+management, plus 75 companies with frequent ownership changes.
+
+| company detail | ownership graph |
+|---|---|
+| ![company detail with §6a badges and red flags](docs/company.jpg) | ![ownership graph](docs/graph.jpg) |
+
+<sub>People's names are shortened to initials in these screenshots; the app shows the
+register data as published.</sub>
 
 ## Architecture
 
 ```mermaid
 graph LR
-    A[RPVS OData API] -->|httpx| B[Data Pipeline]
-    B -->|asyncpg| C[(PostgreSQL)]
-    C -->|SQLAlchemy| D[FastAPI REST API]
-    D -->|fetch| E[React Dashboard]
-    B -->|PyMuPDF| F[PDF Parser]
-    F -->|regex| G[§6a Detector]
+    A[RPVS OData API] -->|httpx| B[Import pipeline]
+    B --> C[(PostgreSQL)]
+    B -->|PDFs| F[PDF parser]
+    F -->|regex| G[§6a detector]
     G --> C
-    C -->|SQL| H[Red Flag Engine]
+    C --> H[Red flag engine]
     H --> C
+    C -->|SQLAlchemy| D[FastAPI]
+    D --> E[React dashboard]
 ```
 
-## Quickstart
+Details: [docs/pipeline.md](docs/pipeline.md) (the five automated parts) and
+[docs/modules.md](docs/modules.md) (reusable modules).
+
+## Run it
 
 ```bash
-cp .env.example .env
-docker compose up -d
-# Wait for services to be healthy (~30s)
-docker compose exec backend alembic upgrade head
-make seed
-# Open http://localhost:3000
+docker compose up -d --build     # database, API (migrates itself), web UI
+make seed                        # import 500 companies from the live register (~7 min)
 ```
 
-## API Documentation
+Open http://localhost:3000. API docs: http://localhost:8000/docs.
 
-Interactive API documentation available at: http://localhost:8000/docs
+## Tests
 
-## Project Structure
-
-```
-odh/
-├── backend/
-│   ├── app/
-│   │   ├── api/              # FastAPI endpoints
-│   │   ├── models/           # SQLAlchemy models
-│   │   ├── rpvs/             # RPVS data fetcher
-│   │   ├── parser/           # PDF parser and KÚV detector
-│   │   ├── flags/            # Red flag detection engine
-│   │   ├── finstat/          # FinStat API integration (stub)
-│   │   ├── database.py       # Database configuration
-│   │   └── seed.py           # Data seeding CLI
-│   ├── alembic/              # Database migrations
-│   ├── tests/                # Test suite
-│   └── Dockerfile
-├── frontend/
-│   ├── src/
-│   │   ├── components/       # React components
-│   │   ├── pages/            # Page components
-│   │   ├── types/            # TypeScript types
-│   │   └── i18n/             # Internationalization
-│   └── Dockerfile
-├── docker-compose.yml
-├── Makefile
-├── agents.md                 # Automated components documentation
-├── skills.md                 # Reusable modules documentation
-└── README.md
+```bash
+docker compose exec db psql -U postgres -c "create database odh_test"   # once
+make test                                            # backend, 55 tests
+docker compose exec backend pytest -m integration    # also hits the live RPVS API
+cd frontend && npm ci && npx vitest run              # frontend
 ```
 
-## Demo Instructions
+CI runs the backend and frontend suites on every push.
 
-Step-by-step walkthrough for hackathon judges:
+## After the hackathon
 
-1. **Open the dashboard** at http://localhost:3000 - You'll see a table of companies with statistics cards showing total companies, red flags, and parsed documents.
+In December 2026 I brought it back to life: RPVS had moved its API to `/opendatav2` with
+a different paging scheme, so the importer stopped after 20 companies. Now it follows the
+new API, migrates its database on start, serves the API through the web server (no more
+hard-coded `localhost:8000`), and the test suite is green again.
 
-2. **Click on any company** - This opens the detail page showing:
-   - Company metadata (name, ICO, legal form, address)
-   - KÚV entries (beneficial ownership records with person details and validity dates)
-   - Red flags (suspicious patterns detected by the system)
-   - Verification documents (PDFs fetched from RPVS with parsing status)
+## Stack
 
-3. **Click the "Graph" button** - This displays an interactive ownership network visualization:
-   - Blue rectangles represent companies
-   - Green ellipses represent people
-   - Edges show beneficial ownership relationships
-   - Badges on edges indicate the KÚV type (management_substitute, direct_owner, etc.)
-   - Pan, zoom, and click nodes to explore the network
-
-4. **Switch languages** - Use the 🇸🇰/🇬🇧 toggle in the top navigation to switch between Slovak and English interfaces.
-
-5. **Explore the API** at http://localhost:8000/docs - Interactive Swagger UI documenting all REST endpoints with live testing capabilities.
-
-## Tech Stack
-
-- Python 3.12
-- FastAPI
-- SQLAlchemy (async)
-- PostgreSQL 16
-- React 18
-- TypeScript
-- Tailwind CSS
-- Cytoscape.js
-- PyMuPDF
-- Docker Compose
+Python 3.12 · FastAPI · SQLAlchemy (async) · Alembic · PostgreSQL 16 · PyMuPDF ·
+React 18 · TypeScript · Tailwind CSS · Cytoscape.js · Docker Compose
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).
